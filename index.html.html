@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: #030305;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .fer-letras {
+            position: fixed;
+            top: 14px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 10;
+            font-family: 'Georgia', serif;
+            font-size: clamp(38px, 9vw, 60px);
+            font-weight: bold;
+            color: #ff77b4;
+            text-shadow: 0 0 24px rgba(255, 64, 140, 0.88), 0 2px 12px rgba(0, 0, 0, 0.95);
+            letter-spacing: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="fer-letras">Fer</div>
+    <canvas id="escena"></canvas>
+
+    <script>
+        const canvas = document.getElementById('escena');
+        const ctx = canvas.getContext('2d');
+
+        const offCanvas = document.createElement('canvas');
+        const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+        let w, h, dpr, cols, rows, cellW, cellH;
+
+        function resize() {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            w = window.innerWidth;
+            h = window.innerHeight;
+
+            canvas.width = Math.floor(w * dpr);
+            canvas.height = Math.floor(h * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            offCanvas.width = Math.max(1, Math.floor(w));
+            offCanvas.height = Math.max(1, Math.floor(h));
+
+            const targetCols = w < 600 ? 155 : 235;
+            cellW = w / targetCols;
+            cellH = cellW * 1.24;
+            cols = Math.ceil(w / cellW);
+            rows = Math.ceil(h / cellH);
+
+            const fontPx = Math.max(4.8, cellH * 0.96);
+            ctx.font = `bold ${fontPx.toFixed(1)}px "Courier New", Courier, monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        const flores = [
+            { bx: -0.10, tx: -0.26, ty: 0.36, scale: 1.38, delay: 0.04, rot: -0.22, dark: '#7c5d08', mid: '#f5c838', light: '#fffbe0', vein: '#fff3a1', spot: '#6b1616' },
+            { bx:  0.10, tx:  0.27, ty: 0.35, scale: 1.40, delay: 0.09, rot:  0.22, dark: '#47105e', mid: '#b248cc', light: '#f6dcff', vein: '#e7b5f7', spot: '#2e0540' },
+            { bx: -0.07, tx: -0.21, ty: 0.54, scale: 1.48, delay: 0.14, rot: -0.14, dark: '#6c7078', mid: '#d6dbe2', light: '#ffffff', vein: '#eef2f7', spot: '#694726' },
+            { bx:  0.07, tx:  0.22, ty: 0.53, scale: 1.48, delay: 0.19, rot:  0.14, dark: '#82670b', mid: '#ecc02b', light: '#fff9cc', vein: '#fff199', spot: '#732119' },
+            { bx: -0.01, tx: -0.02, ty: 0.64, scale: 1.60, delay: 0.24, rot:  0.02, dark: '#6e0c14', mid: '#df2333', light: '#ff9aa2', vein: '#ffd1d6', spot: '#3d0409' },
+            { bx: -0.12, tx: -0.18, ty: 0.42, scale: 1.52, delay: 0.29, rot: -0.10, dark: '#731852', mid: '#ef5ba8', light: '#ffd9ee', vein: '#ffb3de', spot: '#590939' },
+            { bx:  0.12, tx:  0.19, ty: 0.43, scale: 1.52, delay: 0.34, rot:  0.10, dark: '#6e737d', mid: '#dde2ea', light: '#ffffff', vein: '#f0f4fa', spot: '#663f22' },
+            { bx:  0.01, tx:  0.02, ty: 0.28, scale: 1.42, delay: 0.39, rot:  0.04, dark: '#7d4412', mid: '#f09c3d', light: '#ffedd4', vein: '#ffd6a3', spot: '#6e1b16' }
+        ];
+
+        const asciiRamp = ' .:-=+*#%@';
+
+        function drawLilyPetal(cx, cy, ang, len, width, flor, openAmount) {
+            const cosA = Math.cos(ang);
+            const sinA = Math.sin(ang);
+            const perpX = -sinA;
+            const perpY = cosA;
+
+            const tipReach = len * (0.78 + 0.22 * openAmount);
+            const tipX = cx + cosA * tipReach;
+            const tipY = cy + sinA * tipReach * 0.88 - len * (0.22 * (1 - openAmount));
+
+            const bellyDist = len * 0.54;
+            const bellyX = cx + cosA * bellyDist;
+            const bellyY = cy + sinA * bellyDist * 0.88;
+
+            const wHalf = width * (0.55 + 0.45 * openAmount);
+
+            offCtx.save();
+            offCtx.beginPath();
+            offCtx.moveTo(cx + cosA * (len * 0.08), cy + sinA * (len * 0.08) * 0.88);
+            offCtx.bezierCurveTo(
+                bellyX + perpX * wHalf,
+                bellyY + perpY * wHalf * 0.88,
+                tipX + perpX * (wHalf * 0.28),
+                tipY + perpY * (wHalf * 0.24),
+                tipX,
+                tipY
+            );
+            offCtx.bezierCurveTo(
+                tipX - perpX * (wHalf * 0.28),
+                tipY - perpY * (wHalf * 0.24),
+                bellyX - perpX * wHalf,
+                bellyY - perpY * wHalf * 0.88,
+                cx + cosA * (len * 0.08),
+                cy + sinA * (len * 0.08) * 0.88
+            );
+            offCtx.closePath();
+
+            const grad = offCtx.createLinearGradient(cx, cy, tipX, tipY);
+            grad.addColorStop(0.0, flor.dark);
+            grad.addColorStop(0.45, flor.mid);
+            grad.addColorStop(0.85, flor.light);
+            grad.addColorStop(1.0, flor.mid);
+            offCtx.fillStyle = grad;
+            offCtx.fill();
+
+            offCtx.strokeStyle = flor.dark;
+            offCtx.lineWidth = Math.max(1.2, len * 0.018);
+            offCtx.stroke();
+
+            offCtx.beginPath();
+            offCtx.moveTo(cx + cosA * (len * 0.1), cy + sinA * (len * 0.1) * 0.88);
+            offCtx.quadraticCurveTo(bellyX, bellyY, tipX - cosA * (len * 0.04), tipY - sinA * (len * 0.04) * 0.88);
+            offCtx.strokeStyle = flor.vein;
+            offCtx.globalAlpha = 0.72;
+            offCtx.lineWidth = Math.max(1.2, len * 0.02);
+            offCtx.stroke();
+
+            offCtx.globalAlpha = 0.75 * openAmount;
+            offCtx.fillStyle = flor.spot;
+            for (let m = 1; m <= 5; m++) {
+                const t = 0.24 + m * 0.085;
+                const mx = cx + (tipX - cx) * t + perpX * ((m % 2 === 0 ? 1 : -1) * wHalf * 0.26);
+                const my = cy + (tipY - cy) * t + perpY * ((m % 2 === 0 ? 1 : -1) * wHalf * 0.26);
+                offCtx.beginPath();
+                offCtx.arc(mx, my, Math.max(1.4, len * 0.022), 0, Math.PI * 2);
+                offCtx.fill();
+            }
+
+            offCtx.restore();
+        }
+
+        function rasterizeScene(elapsed) {
+            offCtx.fillStyle = '#030305';
+            offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+            const cycle = elapsed % 11.0;
+            const globalT = Math.min(1, cycle / 3.2);
+            const sway = Math.sin(elapsed * 1.15) * 0.014;
+
+            const baseX = offCanvas.width * 0.5;
+            const baseY = offCanvas.height * 0.96;
+            const unit = Math.min(offCanvas.width, offCanvas.height);
+
+            for (let i = 0; i < flores.length; i++) {
+                const f = flores[i];
+                const localT = Math.max(0, Math.min(1, (globalT - f.delay * 0.35) / 0.65));
+                if (localT <= 0) continue;
+
+                const stemP = Math.min(1, localT * 1.5);
+                const startX = baseX + f.bx * unit;
+                const startY = baseY;
+                const targetX = baseX + (f.tx + sway * (0.6 + i * 0.06)) * unit;
+                const targetY = offCanvas.height * (1.0 - f.ty);
+
+                const endX = startX + (targetX - startX) * stemP;
+                const endY = startY + (targetY - startY) * stemP;
+                const ctrlX = (startX + endX) * 0.5 + f.rot * unit * 0.16;
+                const ctrlY = (startY + endY) * 0.5;
+
+                const leafTotal = 9;
+                for (let l = 1; l <= leafTotal; l++) {
+                    const lt = (l / (leafTotal + 1)) * stemP;
+                    if (lt <= 0.04) continue;
+
+                    const inv = 1 - lt;
+                    const lx = inv * inv * startX + 2 * inv * lt * ctrlX + lt * lt * endX;
+                    const ly = inv * inv * startY + 2 * inv * lt * ctrlY + lt * lt * endY;
+
+                    const dir = (l + i) % 2 === 0 ? -1 : 1;
+                    const leafGrow = Math.min(1, (stemP - lt * 0.4) * 2.4);
+                    if (leafGrow <= 0) continue;
+
+                    const leafLen = unit * (0.19 + (l % 3) * 0.032) * leafGrow;
+                    const leafThick = Math.max(3.0, unit * 0.011);
+
+                    const tipLeafX = lx + dir * leafLen * 0.94;
+                    const tipLeafY = ly - leafLen * (0.28 + (l % 2) * 0.08);
+                    const midLeafX = lx + dir * leafLen * 0.48;
+                    const midLeafY = ly - leafLen * 0.24;
+
+                    offCtx.save();
+                    offCtx.beginPath();
+                    offCtx.moveTo(lx, ly);
+                    offCtx.quadraticCurveTo(
+                        midLeafX,
+                        midLeafY - leafThick,
+                        tipLeafX,
+                        tipLeafY
+                    );
+                    offCtx.quadraticCurveTo(
+                        midLeafX,
+                        midLeafY + leafThick * 0.65,
+                        lx,
+                        ly
+                    );
+                    offCtx.closePath();
+
+                    const lGrad = offCtx.createLinearGradient(lx, ly, tipLeafX, tipLeafY);
+                    lGrad.addColorStop(0.0, '#174d1c');
+                    lGrad.addColorStop(0.55, '#358c32');
+                    lGrad.addColorStop(1.0, '#7ed96c');
+                    offCtx.fillStyle = lGrad;
+                    offCtx.fill();
+                    offCtx.restore();
+                }
+
+                offCtx.save();
+                offCtx.beginPath();
+                offCtx.moveTo(startX, startY);
+                offCtx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+                const sGrad = offCtx.createLinearGradient(startX, startY, endX, endY);
+                sGrad.addColorStop(0, '#1e5e23');
+                sGrad.addColorStop(0.7, '#3c9938');
+                sGrad.addColorStop(1, '#6cc464');
+                offCtx.strokeStyle = sGrad;
+                offCtx.lineWidth = Math.max(3.0, unit * 0.0095);
+                offCtx.lineCap = 'round';
+                offCtx.stroke();
+                offCtx.restore();
+            }
+
+            for (let i = 0; i < flores.length; i++) {
+                const f = flores[i];
+                const localT = Math.max(0, Math.min(1, (globalT - f.delay * 0.35) / 0.65));
+                if (localT <= 0) continue;
+
+                const stemP = Math.min(1, localT * 1.5);
+                const bloomP = Math.max(0.25, Math.min(1, (localT - 0.18) / 0.65));
+
+                const startX = baseX + f.bx * unit;
+                const startY = baseY;
+                const targetX = baseX + (f.tx + sway * (0.6 + i * 0.06)) * unit;
+                const targetY = offCanvas.height * (1.0 - f.ty);
+
+                const fx = startX + (targetX - startX) * stemP;
+                const fy = startY + (targetY - startY) * stemP;
+
+                const petalLen = unit * 0.122 * f.scale * (0.65 + 0.35 * bloomP);
+                const petalWidth = petalLen * 0.36;
+
+                for (let p = 0; p < 6; p++) {
+                    const ang = (p / 6) * Math.PI * 2 + f.rot + sway * 1.6;
+                    const pLen = petalLen * (p % 2 === 0 ? 1.04 : 0.94);
+                    const pWid = petalWidth * (p % 2 === 0 ? 0.96 : 1.04);
+                    drawLilyPetal(fx, fy, ang, pLen, pWid, f, bloomP);
+                }
+
+                if (bloomP > 0.3) {
+                    const stLen = petalLen * 0.58 * bloomP;
+                    for (let s = 0; s < 6; s++) {
+                        const sAng = (s / 6) * Math.PI * 2 + f.rot + 0.26;
+                        const sx = fx + Math.cos(sAng) * stLen;
+                        const sy = fy + Math.sin(sAng) * stLen * 0.85 - stLen * 0.18;
+
+                        offCtx.save();
+                        offCtx.beginPath();
+                        offCtx.moveTo(fx, fy);
+                        offCtx.quadraticCurveTo(
+                            (fx + sx) * 0.5,
+                            (fy + sy) * 0.5 - stLen * 0.12,
+                            sx,
+                            sy
+                        );
+                        offCtx.strokeStyle = '#c5e1a5';
+                        offCtx.lineWidth = Math.max(1.4, unit * 0.0032);
+                        offCtx.stroke();
+
+                        offCtx.beginPath();
+                        offCtx.ellipse(sx, sy, Math.max(2.6, unit * 0.0062), Math.max(1.6, unit * 0.0038), sAng, 0, Math.PI * 2);
+                        offCtx.fillStyle = '#ffb300';
+                        offCtx.fill();
+                        offCtx.restore();
+                    }
+                }
+            }
+        }
+
+        const startTime = performance.now();
+
+        function render(now) {
+            const elapsed = (now - startTime) / 1000;
+
+            rasterizeScene(elapsed);
+
+            const imgData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height).data;
+            const stride = offCanvas.width * 4;
+
+            ctx.fillStyle = '#030305';
+            ctx.fillRect(0, 0, w, h);
+
+            for (let r = 0; r < rows; r++) {
+                const py = Math.min(offCanvas.height - 1, Math.floor((r + 0.5) * cellH));
+                const drawY = (r + 0.5) * cellH;
+                const rowOffset = py * stride;
+
+                for (let c = 0; c < cols; c++) {
+                    const px = Math.min(offCanvas.width - 1, Math.floor((c + 0.5) * cellW));
+                    const idx = rowOffset + px * 4;
+
+                    const red = imgData[idx];
+                    const green = imgData[idx + 1];
+                    const blue = imgData[idx + 2];
+
+                    const lum = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+                    if (lum > 0.04) {
+                        const charIdx = Math.min(asciiRamp.length - 1, Math.floor(lum * (asciiRamp.length - 0.001)));
+                        const ch = asciiRamp[charIdx];
+                        if (ch !== ' ') {
+                            ctx.fillStyle = `rgb(${red},${green},${blue})`;
+                            ctx.fillText(ch, (c + 0.5) * cellW, drawY);
+                        }
+                    }
+                }
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        requestAnimationFrame(render);
+    </script>
+</body>
+</html>
